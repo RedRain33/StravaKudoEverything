@@ -6,3 +6,4 @@ make build.chrome
 make build.firefox
 ```
 Archives output dir is `build/artefacts`.
+# StravaKudoEverything

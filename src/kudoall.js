@@ -21,12 +21,26 @@ const TIMING = {
   PAUSE_MAX_MS: 8000,
 };
 
+// Skip activities matching any of these patterns (case-insensitive)
+const EXCLUDED_KEYWORDS = [/\bzwift\b/i, /\bifit\b/i];
+const FILTER_STORAGE_KEY = 'ka-skip-excluded';
+
 let isRunning = false;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const randomBetween = (minMs, maxMs) =>
 Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
+
+function isExcludedActivity(container) {
+  const text = container?.textContent || '';
+  return EXCLUDED_KEYWORDS.some((pattern) => pattern.test(text));
+}
+
+function getSkipFilterEnabled() {
+  const saved = localStorage.getItem(FILTER_STORAGE_KEY);
+  return saved === null ? true : saved === 'true';
+}
 
 export function getLoggedInAthleteId() {
   const avatar = document.querySelector(SELECTORS.AVATAR);
@@ -35,7 +49,7 @@ export function getLoggedInAthleteId() {
   return Number.isNaN(id) ? null : id;
 }
 
-function collectKudosButtons() {
+function collectKudosButtons(skipExcluded = true) {
   const athleteId = getLoggedInAthleteId();
   const buttons = [];
 
@@ -43,6 +57,11 @@ function collectKudosButtons() {
     entry.querySelectorAll(SELECTORS.ENTRY_HEADER).forEach((entryHeader) => {
       const activity = entryHeader.parentElement;
       if (!activity) return;
+
+      // Skip Zwift and iFIT activities when the checkbox is enabled
+      if (skipExcluded && (isExcludedActivity(activity) || isExcludedActivity(entry))) {
+        return;
+      }
 
       activity.querySelectorAll(SELECTORS.OWNER_LINK).forEach((link) => {
         if (!link?.href) return;
@@ -74,25 +93,44 @@ export function createButton() {
     bottom: '24px',
     right: '24px',
     zIndex: '9999',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
   });
+
+  const skipChecked = getSkipFilterEnabled();
+
   wrapper.innerHTML = `
-  <button type="button" class="btn btn-primary btn-sm" style="border-radius:24px;padding:10px 18px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,0.25);cursor:pointer;">
+  <label style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.95);color:#242428;padding:8px 12px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,0.2);font-size:12px;font-weight:600;cursor:pointer;user-select:none;">
+  <input type="checkbox" class="ka-filter-toggle" ${skipChecked ? 'checked' : ''} style="margin:0;cursor:pointer;accent-color:#fc4c02;" />
+  <span>Skip Zwift / iFIT</span>
+  </label>
+  <button type="button" class="btn btn-primary btn-sm ka-trigger" style="border-radius:24px;padding:10px 18px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,0.25);cursor:pointer;">
   <div class="app-icon icon-kudo icon-white"></div>
-  <span class="ka-progress">Kudo All</span>
+  <span class="ka-progress">Kudo Everything</span>
   </button>
   `.trim();
-  wrapper.addEventListener('click', (event) => {
-    const progress = wrapper.querySelector('.ka-progress');
-    kudoAllHandler(event, progress);
+
+  const checkbox = wrapper.querySelector('.ka-filter-toggle');
+  checkbox?.addEventListener('change', () => {
+    localStorage.setItem(FILTER_STORAGE_KEY, String(checkbox.checked));
   });
+
+  const triggerBtn = wrapper.querySelector('.ka-trigger');
+  triggerBtn?.addEventListener('click', (event) => {
+    const progress = wrapper.querySelector('.ka-progress');
+    const skipExcluded = checkbox ? checkbox.checked : getSkipFilterEnabled();
+    kudoAllHandler(event, progress, skipExcluded);
+  });
+
   return wrapper;
 }
 
-export async function kudoAllHandler(event, progressEl = null) {
+export async function kudoAllHandler(event, progressEl = null, skipExcluded = getSkipFilterEnabled()) {
   event?.preventDefault();
   if (isRunning) return 0;
 
-  const buttons = collectKudosButtons();
+  const buttons = collectKudosButtons(skipExcluded);
   const total = buttons.length;
   if (total === 0) return 0;
 
@@ -135,7 +173,7 @@ export async function kudoAllHandler(event, progressEl = null) {
   } finally {
     if (progressEl) {
       setTimeout(() => {
-        progressEl.textContent = 'Kudo All';
+        progressEl.textContent = 'Kudo Everything';
         if (triggerBtn) triggerBtn.disabled = false;
       }, 2000);
     }

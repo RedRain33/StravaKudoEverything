@@ -9,6 +9,7 @@ const SELECTORS = {
   KUDOS_BUTTON: "[data-testid='kudos_button']",
   UNFILLED_KUDOS: "svg[data-testid='unfilled_kudos']",
   AVATAR: "a[data-testid='avatar-wrapper']",
+  DEVICE: "[data-testid='device']",
 };
 
 const TIMING = {
@@ -21,8 +22,7 @@ const TIMING = {
   PAUSE_MAX_MS: 8000,
 };
 
-// Skip activities matching any of these patterns (case-insensitive)
-const EXCLUDED_KEYWORDS = [/\bzwift\b/i, /\bifit\b/i];
+const EXCLUDED_TERMS = ['zwift', 'ifit'];
 const FILTER_STORAGE_KEY = 'ka-skip-excluded';
 
 let isRunning = false;
@@ -33,8 +33,26 @@ const randomBetween = (minMs, maxMs) =>
 Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
 
 function isExcludedActivity(container) {
-  const text = container?.textContent || '';
-  return EXCLUDED_KEYWORDS.some((pattern) => pattern.test(text));
+  if (!container) return false;
+
+  // 1. Check the exact Strava device tag first (e.g., "iFIT", "Zwift")
+  const deviceEl = container.querySelector(SELECTORS.DEVICE);
+  if (deviceEl) {
+    const deviceText = (deviceEl.textContent || '')
+    .replace(/\u00a0/g, ' ')
+    .trim()
+    .toLowerCase();
+    if (EXCLUDED_TERMS.some((term) => deviceText.includes(term))) {
+      return true;
+    }
+  }
+
+  // 2. Fallback: check the activity entry's text in case the device tag is absent
+  const text = (container.textContent || '')
+  .replace(/\u00a0/g, ' ')
+  .toLowerCase();
+
+  return EXCLUDED_TERMS.some((term) => text.includes(term));
 }
 
 function getSkipFilterEnabled() {
@@ -54,12 +72,15 @@ function collectKudosButtons(skipExcluded = true) {
   const buttons = [];
 
   document.querySelectorAll(SELECTORS.FEED_ENTRY).forEach((entry) => {
+    if (skipExcluded && isExcludedActivity(entry)) {
+      return;
+    }
+
     entry.querySelectorAll(SELECTORS.ENTRY_HEADER).forEach((entryHeader) => {
       const activity = entryHeader.parentElement;
       if (!activity) return;
 
-      // Skip Zwift and iFIT activities when the checkbox is enabled
-      if (skipExcluded && (isExcludedActivity(activity) || isExcludedActivity(entry))) {
+      if (skipExcluded && isExcludedActivity(activity)) {
         return;
       }
 
@@ -126,7 +147,11 @@ export function createButton() {
   return wrapper;
 }
 
-export async function kudoAllHandler(event, progressEl = null, skipExcluded = getSkipFilterEnabled()) {
+export async function kudoAllHandler(
+  event,
+  progressEl = null,
+  skipExcluded = getSkipFilterEnabled()
+) {
   event?.preventDefault();
   if (isRunning) return 0;
 

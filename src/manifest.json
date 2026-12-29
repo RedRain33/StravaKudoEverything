@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Strava Kudo Everything",
-  "version": "2.22",
+  "version": "2.27",
   "description": "Kudo All Strava automating the process of giving kudos to your fellow athletes.",
   "icons": {
     "48": "icons/icon-48x48.png"
@@ -15,6 +15,10 @@
         "kudoall.js"
       ]
     }
-  ]
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "strava-kudo-everything@redrain33.local"
+    }
+  }
 }
-  

@@ -119,29 +119,66 @@ export function createButton() {
     gap: '10px',
   });
 
-  const skipChecked = getSkipFilterEnabled();
+  const label = document.createElement('label');
+  Object.assign(label.style, {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    background: 'rgba(255,255,255,0.95)',
+                color: '#242428',
+                padding: '8px 12px',
+                borderRadius: '20px',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.2)',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                userSelect: 'none',
+  });
 
-  wrapper.innerHTML = `
-  <label style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.95);color:#242428;padding:8px 12px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,0.2);font-size:12px;font-weight:600;cursor:pointer;user-select:none;">
-  <input type="checkbox" class="ka-filter-toggle" ${skipChecked ? 'checked' : ''} style="margin:0;cursor:pointer;accent-color:#fc4c02;" />
-  <span>Skip Zwift / iFIT</span>
-  </label>
-  <button type="button" class="btn btn-primary btn-sm ka-trigger" style="border-radius:24px;padding:10px 18px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,0.25);cursor:pointer;">
-  <div class="app-icon icon-kudo icon-white"></div>
-  <span class="ka-progress">Kudo Everything</span>
-  </button>
-  `.trim();
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.classList.add('ka-filter-toggle');
+  checkbox.checked = getSkipFilterEnabled();
+  Object.assign(checkbox.style, {
+    margin: '0',
+    cursor: 'pointer',
+    accentColor: '#fc4c02',
+  });
 
-  const checkbox = wrapper.querySelector('.ka-filter-toggle');
-  checkbox?.addEventListener('change', () => {
+  const labelText = document.createElement('span');
+  labelText.textContent = 'Skip Zwift / iFIT';
+
+  label.append(checkbox, labelText);
+
+  const triggerBtn = document.createElement('button');
+  triggerBtn.type = 'button';
+  triggerBtn.classList.add('btn', 'btn-primary', 'btn-sm', 'ka-trigger');
+  Object.assign(triggerBtn.style, {
+    borderRadius: '24px',
+    padding: '10px 18px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+                cursor: 'pointer',
+  });
+
+  const icon = document.createElement('div');
+  icon.classList.add('app-icon', 'icon-kudo', 'icon-white');
+
+  const progress = document.createElement('span');
+  progress.classList.add('ka-progress');
+  progress.textContent = 'Kudo Everything';
+
+  triggerBtn.append(icon, progress);
+  wrapper.append(label, triggerBtn);
+
+  checkbox.addEventListener('change', () => {
     localStorage.setItem(FILTER_STORAGE_KEY, String(checkbox.checked));
   });
 
-  const triggerBtn = wrapper.querySelector('.ka-trigger');
-  triggerBtn?.addEventListener('click', (event) => {
-    const progress = wrapper.querySelector('.ka-progress');
-    const skipExcluded = checkbox ? checkbox.checked : getSkipFilterEnabled();
-    kudoAllHandler(event, progress, skipExcluded);
+  triggerBtn.addEventListener('click', (event) => {
+    kudoAllHandler(event, progress, checkbox.checked);
   });
 
   return wrapper;
